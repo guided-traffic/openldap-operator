@@ -218,7 +218,7 @@ GOLANGCI_LINT ?= $(LOCALBIN)/golangci-lint
 ## Tool Versions
 CONTROLLER_TOOLS_VERSION ?= v0.17.0
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
-GOLANGCI_LINT_VERSION ?= v2.13.2
+GOLANGCI_LINT_VERSION ?= v2.15.0
 
 .PHONY: controller-gen
 controller-gen: $(CONTROLLER_GEN) ## Download controller-gen locally if necessary.
@@ -235,8 +235,11 @@ $(ENVTEST): $(LOCALBIN)
 .PHONY: golangci-lint
 golangci-lint: $(LOCALBIN) ## Download golangci-lint locally if necessary.
 	@# Compare the exact version, not mere presence, so a bump of
-	@# GOLANGCI_LINT_VERSION actually reinstalls the pinned binary.
-	@test "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" = "$(GOLANGCI_LINT_VERSION:v%=%)" || \
+	@# GOLANGCI_LINT_VERSION actually reinstalls the pinned binary. Also compare
+	@# the Go toolchain it was built with: a binary built with an older Go than
+	@# the go directive in go.mod fails to type-check the module.
+	@test "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" = "$(GOLANGCI_LINT_VERSION:v%=%)" && \
+	test "$$(go version $(GOLANGCI_LINT) 2>/dev/null | awk '{print $$2}')" = "$$(go env GOVERSION)" || \
 	GOBIN=$(LOCALBIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
 # Help
