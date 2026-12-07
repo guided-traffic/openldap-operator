@@ -72,7 +72,7 @@ func NewClient(spec *openldapv1.LDAPServerSpec, password string) (*Client, error
 
 		// Configure TLS settings if TLS config is provided
 		if spec.TLS != nil {
-			tlsConfig.InsecureSkipVerify = spec.TLS.InsecureSkipVerify
+			tlsConfig.InsecureSkipVerify = spec.TLS.InsecureSkipVerify // #nosec G402 -- explicit opt-in via LDAPServer spec.tls.insecureSkipVerify (default false)
 		} else {
 			// Default TLS settings when no config is provided
 			tlsConfig.InsecureSkipVerify = false
@@ -177,7 +177,7 @@ func (c *Client) ensureConnection() error {
 
 			// Configure TLS settings if TLS config is provided
 			if c.config.TLS != nil {
-				tlsConfig.InsecureSkipVerify = c.config.TLS.InsecureSkipVerify
+				tlsConfig.InsecureSkipVerify = c.config.TLS.InsecureSkipVerify // #nosec G402 -- explicit opt-in via LDAPServer spec.tls.insecureSkipVerify (default false)
 			} else {
 				// Default TLS settings when no config is provided
 				tlsConfig.InsecureSkipVerify = false

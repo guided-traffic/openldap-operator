@@ -128,23 +128,21 @@ lint: golangci-lint
 	$(GOLANGCI_LINT) run ./...
 
 # Gosec security scan
-gosec:
+gosec: gosec-tool
 	@echo "Running gosec security scan..."
-	@which gosec > /dev/null || (echo "Installing gosec..." && go install github.com/securego/gosec/v2/cmd/gosec@latest)
 	@echo "Scanning code for security issues..."
-	@gosec -fmt=json -out=gosec-report.json ./... || true
+	@$(GOSEC) -fmt=json -out=gosec-report.json ./... || true
 	@echo ""
 	@echo "GoSec report saved to gosec-report.json"
 	@echo ""
 	@echo "Security scan results:"
 	@echo "======================"
-	@gosec -fmt=text ./...
+	@$(GOSEC) -fmt=text ./...
 
 # Vulnerability check
-vuln:
+vuln: govulncheck-tool
 	@echo "Checking for vulnerabilities..."
-	@which govulncheck > /dev/null || (echo "Installing govulncheck..." && go install golang.org/x/vuln/cmd/govulncheck@latest)
-	govulncheck ./...
+	$(GOVULNCHECK) ./...
 
 # Code quality checks (static + lint + fmt)
 quality: static lint fmt
@@ -196,12 +194,8 @@ helm-test: helm-lint
 	helm template test-release $(HELM_CHART_DIR) > /dev/null
 	@echo "Helm chart template test passed"
 
-# Install development tools
-tools:
-	@echo "Installing development tools..."
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	go install github.com/securego/gosec/v2/cmd/gosec@latest
-	go install golang.org/x/vuln/cmd/govulncheck@latest
+# Install development tools (pinned versions, into $(LOCALBIN))
+tools: golangci-lint gosec-tool govulncheck-tool
 
 ##@ Tool Management
 
@@ -214,11 +208,27 @@ $(LOCALBIN):
 CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
 ENVTEST ?= $(LOCALBIN)/setup-envtest
 GOLANGCI_LINT ?= $(LOCALBIN)/golangci-lint
+GOSEC ?= $(LOCALBIN)/gosec
+GOVULNCHECK ?= $(LOCALBIN)/govulncheck
 
 ## Tool Versions
 CONTROLLER_TOOLS_VERSION ?= v0.17.0
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
 GOLANGCI_LINT_VERSION ?= v2.15.0
+# renovate: datasource=go depName=github.com/securego/gosec/v2
+GOSEC_VERSION ?= v2.30.0
+# renovate: datasource=go depName=golang.org/x/vuln
+GOVULNCHECK_VERSION ?= v1.10.0
+
+# go-install-tool installs package $(2) at version $(3) as binary $(1) unless
+# the binary already matches both that version and the current Go toolchain.
+# Comparing the version, not mere presence, makes a bump of the pin reinstall
+# the binary; comparing the toolchain matters because a binary built with an
+# older Go than the go directive in go.mod fails to type-check the module.
+define go-install-tool
+@test "$$(go version -m $(1) 2>/dev/null | awk 'NR == 1 {print $$2} $$1 == "mod" {print $$3}' | paste -sd' ' -)" = "$$(go env GOVERSION) $(3)" || \
+	GOBIN=$(LOCALBIN) go install $(2)@$(3)
+endef
 
 .PHONY: controller-gen
 controller-gen: $(CONTROLLER_GEN) ## Download controller-gen locally if necessary.
@@ -234,13 +244,15 @@ $(ENVTEST): $(LOCALBIN)
 
 .PHONY: golangci-lint
 golangci-lint: $(LOCALBIN) ## Download golangci-lint locally if necessary.
-	@# Compare the exact version, not mere presence, so a bump of
-	@# GOLANGCI_LINT_VERSION actually reinstalls the pinned binary. Also compare
-	@# the Go toolchain it was built with: a binary built with an older Go than
-	@# the go directive in go.mod fails to type-check the module.
-	@test "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" = "$(GOLANGCI_LINT_VERSION:v%=%)" && \
-	test "$$(go version $(GOLANGCI_LINT) 2>/dev/null | awk '{print $$2}')" = "$$(go env GOVERSION)" || \
-	GOBIN=$(LOCALBIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	$(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/v2/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
+
+.PHONY: gosec-tool
+gosec-tool: $(LOCALBIN) ## Download gosec locally if necessary.
+	$(call go-install-tool,$(GOSEC),github.com/securego/gosec/v2/cmd/gosec,$(GOSEC_VERSION))
+
+.PHONY: govulncheck-tool
+govulncheck-tool: $(LOCALBIN) ## Download govulncheck locally if necessary.
+	$(call go-install-tool,$(GOVULNCHECK),golang.org/x/vuln/cmd/govulncheck,$(GOVULNCHECK_VERSION))
 
 # Help
 help:

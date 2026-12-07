@@ -195,7 +195,7 @@ func (r *LDAPServerReconciler) testConnection(ctx context.Context, ldapServer *o
 
 		// Configure TLS settings if TLS config is provided
 		if ldapServer.Spec.TLS != nil {
-			tlsConfig.InsecureSkipVerify = ldapServer.Spec.TLS.InsecureSkipVerify
+			tlsConfig.InsecureSkipVerify = ldapServer.Spec.TLS.InsecureSkipVerify // #nosec G402 -- explicit opt-in via LDAPServer spec.tls.insecureSkipVerify (default false)
 		} else {
 			// Default TLS settings when no config is provided
 			tlsConfig.InsecureSkipVerify = false
